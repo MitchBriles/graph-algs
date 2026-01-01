@@ -25,5 +25,7 @@ public:
   std::vector<Edge>& get_children(uint id);
 
   void random_tree(uint height, uint maxBranchingFactor = 2);
+
+  void visualize();
 };
 

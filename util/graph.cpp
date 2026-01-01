@@ -2,6 +2,8 @@
 #include <cstdlib>
 #include <cassert>
 #include <chrono>
+#include <unistd.h>
+#include <sys/stat.h>
 
 #include "graph.h"
 
@@ -45,5 +47,45 @@ void Graph::random_tree(uint height, uint maxBranchingFactor) {
 
   isEmpty = false;
   random_tree_recursive(0, height, maxBranchingFactor);
+}
+
+void Graph::visualize() {
+  int pid = getpid();
+  std::string dir = std::to_string(pid);
+  mkdir(dir.c_str(), 0755);
+
+  auto timestamp = std::chrono::system_clock::now().time_since_epoch().count();
+  std::string svg_filename = dir + "/" + std::to_string(pid) + "_" + std::to_string(timestamp) + ".svg";
+
+  std::string graph_data = std::to_string(timestamp) + ", ";
+  for (auto& [from, edges] : children) {
+    for (auto& [to, weight] : edges) {
+      graph_data += std::to_string(from);
+      graph_data += " -> ";
+      graph_data += std::to_string(to);
+      graph_data += " [label=\\\"" + std::to_string(weight) + "\\\"] ";
+    }
+  }
+
+  std::string typst_template = R"(
+#import "@preview/diagraph:0.3.6"
+
+#{
+  let graphs = sys.inputs.at("files", default: "").split(";")
+  for graph_string in graphs {
+    let graph_parts = graph_string.split(",")
+    let graph_name = graph_parts.at(0, default: "")
+    let graph_data = graph_parts.at(1, default: "")
+    [= #{graph_name}]
+    diagraph.render("digraph { " + graph_data + " }")
+  }
+}
+)";
+
+  std::string cmd = "echo '";
+  cmd += typst_template;
+  cmd += "' | typst compile --format svg --input files=\"";
+  cmd += graph_data + "\" - " + svg_filename;
+  system(cmd.c_str());
 }
 
